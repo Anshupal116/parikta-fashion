@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getProductById, updateProduct } from "../../services/productService";
 
-const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL"];
+const ALL_SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "Free Size"];
 
 const initialForm = {
   name: "",
@@ -31,14 +31,17 @@ const initialForm = {
   countryOfOrigin: "India",
   description: "",
 
-  sizeStock: {
-    XS: 0,
-    S: 0,
-    M: 0,
-    L: 0,
-    XL: 0,
-    XXL: 0,
-  },
+selectedSizes: ["S", "M", "L", "XL", "XXL"],
+
+sizeStock: {
+  XS: 0,
+  S: 0,
+  M: 0,
+  L: 0,
+  XL: 0,
+  XXL: 0,
+  "Free Size": 0,
+},
 
   image: "",
   hoverImage: "",
@@ -132,6 +135,10 @@ function EditProduct() {
         const seo = product.seo || {};
         const gallery = product.galleryImages || {};
         const savedSizeStock = product.sizeStock || {};
+        const savedSizes =
+  Array.isArray(product.sizes) && product.sizes.length
+    ? product.sizes
+    : Object.keys(savedSizeStock);
 
         setForm({
           ...initialForm,
@@ -164,14 +171,17 @@ function EditProduct() {
           countryOfOrigin: specifications.countryOfOrigin || "India",
           description: product.description || "",
 
-          sizeStock: {
-            XS: Number(savedSizeStock.XS || 0),
-            S: Number(savedSizeStock.S || 0),
-            M: Number(savedSizeStock.M || 0),
-            L: Number(savedSizeStock.L || 0),
-            XL: Number(savedSizeStock.XL || 0),
-            XXL: Number(savedSizeStock.XXL || 0),
-          },
+selectedSizes: savedSizes,
+
+sizeStock: {
+  XS: Number(savedSizeStock.XS || 0),
+  S: Number(savedSizeStock.S || 0),
+  M: Number(savedSizeStock.M || 0),
+  L: Number(savedSizeStock.L || 0),
+  XL: Number(savedSizeStock.XL || 0),
+  XXL: Number(savedSizeStock.XXL || 0),
+  "Free Size": Number(savedSizeStock["Free Size"] || 0),
+},
 
           image: product.image || "",
           hoverImage: product.hoverImage || "",
@@ -239,14 +249,14 @@ function EditProduct() {
     return Math.round(((mrp - price) / mrp) * 100);
   }, [form.mrp, form.price]);
 
-  const totalStock = useMemo(
-    () =>
-      Object.values(form.sizeStock).reduce(
-        (sum, quantity) => sum + Number(quantity || 0),
-        0
-      ),
-    [form.sizeStock]
-  );
+const totalStock = useMemo(
+  () =>
+    form.selectedSizes.reduce(
+      (sum, size) => sum + Number(form.sizeStock[size] || 0),
+      0
+    ),
+  [form.selectedSizes, form.sizeStock]
+);
 
   const imagePreviews = [
     ["Main Image", form.image, true],
@@ -287,6 +297,23 @@ function EditProduct() {
     }));
   };
 
+  const handleAvailableSizeChange = (size) => {
+  setForm((previous) => {
+    const selected = previous.selectedSizes.includes(size)
+      ? previous.selectedSizes.filter((item) => item !== size)
+      : [...previous.selectedSizes.filter((item) => item !== "Free Size"), size];
+
+    const finalSizes = selected.includes("Free Size")
+      ? ["Free Size"]
+      : selected;
+
+    return {
+      ...previous,
+      selectedSizes: finalSizes,
+    };
+  });
+};
+
   const generateSku = () => {
     setForm((previous) => ({
       ...previous,
@@ -299,6 +326,10 @@ function EditProduct() {
     if (!form.sku.trim()) return "SKU generate ya enter karo.";
     if (!form.slug.trim()) return "Slug required hai.";
     if (!form.description.trim()) return "Description required hai.";
+
+    if (!form.selectedSizes.length) {
+  return "At least one product size select karo.";
+}
 
     if (Number(form.price) <= 0 || Number(form.mrp) <= 0) {
       return "Selling price aur MRP valid hone chahiye.";
@@ -368,8 +399,14 @@ function EditProduct() {
       occasion: form.occasion.trim(),
       care: form.care.trim(),
 
-      sizeStock: form.sizeStock,
-      stock: totalStock,
+sizes: form.selectedSizes,
+sizeStock: Object.fromEntries(
+  form.selectedSizes.map((size) => [
+    size,
+    Number(form.sizeStock[size] || 0),
+  ])
+),
+stock: totalStock,
 
       image: form.image.trim(),
       hoverImage: form.hoverImage.trim(),
@@ -684,28 +721,58 @@ function EditProduct() {
               </div>
             </Section>
 
-            <Section eyebrow="Inventory" title="Size-wise Stock">
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-6">
-                {SIZE_OPTIONS.map((size) => (
-                  <Field key={size} label={size}>
-                    <input
-                      type="number"
-                      min="0"
-                      value={form.sizeStock[size]}
-                      onChange={(event) =>
-                        handleSizeChange(size, event.target.value)
-                      }
-                      className={inputClass}
-                    />
-                  </Field>
-                ))}
-              </div>
+<Section eyebrow="Inventory" title="Available Sizes & Stock">
+  <div className="mb-6">
+    <p className={labelClass}>Select Available Sizes</p>
 
-              <div className="mt-5 rounded-2xl bg-[#f7f2ee] px-5 py-4 text-sm text-[#5B3B32]">
-                Total stock automatically calculated:{" "}
-                <strong>{totalStock}</strong>
-              </div>
-            </Section>
+    <div className="flex flex-wrap gap-3">
+      {ALL_SIZE_OPTIONS.map((size) => (
+        <label
+          key={size}
+          className={`cursor-pointer rounded-xl border px-5 py-3 text-sm font-bold transition ${
+            form.selectedSizes.includes(size)
+              ? "border-[#9A3F4D] bg-[#9A3F4D] text-white"
+              : "border-[#eadbd4] bg-white text-[#5B3B32]"
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={form.selectedSizes.includes(size)}
+            onChange={() => handleAvailableSizeChange(size)}
+            className="sr-only"
+          />
+          {size}
+        </label>
+      ))}
+    </div>
+  </div>
+
+  {form.selectedSizes.length > 0 ? (
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+      {form.selectedSizes.map((size) => (
+        <Field key={size} label={`${size} Stock`}>
+          <input
+            type="number"
+            min="0"
+            value={form.sizeStock[size] || 0}
+            onChange={(event) =>
+              handleSizeChange(size, event.target.value)
+            }
+            className={inputClass}
+          />
+        </Field>
+      ))}
+    </div>
+  ) : (
+    <p className="text-sm text-[#9A3F4D]">
+      Please select at least one available size.
+    </p>
+  )}
+
+  <div className="mt-5 rounded-2xl bg-[#f7f2ee] px-5 py-4 text-sm text-[#5B3B32]">
+    Total stock automatically calculated: <strong>{totalStock}</strong>
+  </div>
+</Section>
 
             <Section eyebrow="Product Gallery" title="Images & Video">
               <div className="grid gap-5 md:grid-cols-2">

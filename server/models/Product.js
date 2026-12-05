@@ -51,6 +51,18 @@ const productSchema = new mongoose.Schema(
       default: 0,
     },
 
+    sizeStock: {
+  type: Map,
+  of: Number,
+  default: {},
+},
+
+    sizes: {
+  type: [String],
+  enum: ["XS", "S", "M", "L", "XL", "XXL", "Free Size"],
+  default: ["XS", "S", "M", "L", "XL", "XXL"],
+},
+
     description: {
       type: String,
       required: true,

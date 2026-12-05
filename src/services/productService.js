@@ -39,6 +39,13 @@ export const deleteProduct = async (id) => {
 };
 
 export const getProductById = async (id) => {
-  const res = await fetch(`${API_URL}/${id}`);
-  return await res.json();
+  const url = `${API_URL}/${id}`;
+
+  const res = await fetch(url);
+  const data = await res.json();
+
+  console.log("PRODUCT API URL:", url);
+  console.log("PRODUCT API RESPONSE:", data);
+
+  return data;
 };

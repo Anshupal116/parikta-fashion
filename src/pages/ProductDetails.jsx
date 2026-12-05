@@ -38,7 +38,6 @@ import {
   checkReviewEligibility,
 } from "../services/reviewService";
 
-const sizes = ["S", "M", "L", "XL", "XXL"];
 
 function ProductDetails() {
   const { id } = useParams();
@@ -360,11 +359,15 @@ const productSchema = {
   const uniqueGalleryImages = [...new Set(galleryImages)];
 
   const handleAddToCart = () => {
-    if (Number(product.stock) <= 0) {
-      alert("Product out of stock hai");
-      return;
-    }
+if (!selectedSize) {
+  alert("Please select a size");
+  return;
+}
 
+if (getSizeStock(selectedSize) <= 0) {
+  alert("Selected size out of stock hai");
+  return;
+}
     if (!selectedSize) {
       alert("Please select a size");
       return;
@@ -384,23 +387,15 @@ const productSchema = {
   };
 
   const handleBuyNow = () => {
-    if (Number(product.stock) <= 0) {
-      alert("Product out of stock hai");
-      return;
-    }
+if (!selectedSize) {
+  alert("Please select a size");
+  return;
+}
 
-    if (!selectedSize) {
-      alert("Please select a size");
-      return;
-    }
-
-    addToCart({
-      ...product,
-      id: product._id,
-      selectedSize,
-    });
-
-    navigate("/checkout");
+if (getSizeStock(selectedSize) <= 0) {
+  alert("Selected size out of stock hai");
+  return;
+}
   };
 
   const openLightbox = (image) => {
@@ -470,6 +465,30 @@ const productSchema = {
   const shipping = product.shipping || {};
   const sizeStock = product.sizeStock || {};
 
+  const getSizeStock = (size) => {
+  const stock = product?.sizeStock;
+
+  if (stock instanceof Map) {
+    return Number(stock.get(size) || 0);
+  }
+
+  return Number(stock?.[size] || 0);
+};
+
+console.log("PARIKTA STOCK DEBUG:", {
+  totalStock: product.stock,
+  sizes: product.sizes,
+  sizeStock: product.sizeStock,
+});
+
+const availableSizes = (
+  Array.isArray(product.sizes) ? product.sizes : []
+).filter((size) => getSizeStock(size) > 0);
+
+const selectedSizeStock = selectedSize
+  ? getSizeStock(selectedSize)
+  : 0;
+
   const productDetails = [
     ["Fabric", specifications.fabric || product.fabric],
     ["Color", product.color],
@@ -486,12 +505,6 @@ const productSchema = {
     ["Type", product.type],
     ["SKU", product.sku],
   ].filter(([, value]) => value !== undefined && value !== null && String(value).trim());
-
-  const availableSizes = Object.keys(sizeStock).length
-    ? Object.entries(sizeStock)
-        .filter(([, quantity]) => Number(quantity) > 0)
-        .map(([size]) => size)
-    : sizes;
 
   const careInstructions =
     specifications.care || product.care || "Care instructions not provided.";
@@ -783,7 +796,7 @@ const productSchema = {
                   <button
                     type="button"
                     onClick={handleAddToCart}
-                    disabled={Number(product.stock) <= 0}
+                    disabled={availableSizes.length === 0}
                     className="flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-[#9A213A] py-4 font-bold uppercase tracking-[0.1em] text-white transition hover:bg-[#7d1930] disabled:opacity-50"
                   >
                     <FiShoppingBag size={20} />
@@ -796,7 +809,7 @@ const productSchema = {
                   <button
                     type="button"
                     onClick={handleBuyNow}
-                    disabled={Number(product.stock) <= 0}
+                    disabled={availableSizes.length === 0}
                     className="min-h-14 w-full rounded-xl border border-[#9A213A] py-4 font-bold uppercase tracking-[0.1em] text-[#9A213A] transition hover:bg-[#fff1f3] disabled:opacity-50"
                   >
                     Buy Now
@@ -1095,7 +1108,7 @@ const productSchema = {
           <button
             type="button"
             onClick={handleAddToCart}
-            disabled={Number(product.stock) <= 0}
+            disabled={availableSizes.length === 0}
             className="min-h-12 rounded-xl border border-[#9A213A] px-2 py-3 text-[9px] font-bold uppercase tracking-[0.08em] text-[#9A213A] active:scale-[0.98] disabled:opacity-50"
           >
             Add To Cart
@@ -1104,7 +1117,7 @@ const productSchema = {
           <button
             type="button"
             onClick={handleBuyNow}
-            disabled={Number(product.stock) <= 0}
+            disabled={availableSizes.length === 0}
             className="min-h-12 rounded-xl bg-[#9A213A] px-2 py-3 text-[9px] font-bold uppercase tracking-[0.08em] text-white active:scale-[0.98] disabled:opacity-50"
           >
             Buy Now

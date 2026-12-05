@@ -167,6 +167,11 @@ const orderSchema = new mongoose.Schema(
       default: "Pending",
     },
 
+    stockDeducted: {
+  type: Boolean,
+  default: false,
+},
+
     razorpayOrderId: {
       type: String,
       default: "",

@@ -1,3 +1,4 @@
+
 import {
   createContext,
   useContext,
@@ -73,10 +74,32 @@ export function CartProvider({ children }) {
   const openCart = () => setIsCartOpen(true);
   const closeCart = () => setIsCartOpen(false);
 
+  // Get stock available for a particular size
+  const getAvailableStock = (product, size) => {
+    const sizeStock = product?.sizeStock;
+
+    if (sizeStock instanceof Map) {
+      return Number(sizeStock.get(size) || 0);
+    }
+
+    return Number(sizeStock?.[size] || 0);
+  };
+
+  // Add product to cart
   const addToCart = (product) => {
     const productId = product._id || product.id;
     const selectedSize = product.selectedSize || "Free Size";
     const cartItemId = `${productId}-${selectedSize}`;
+
+    const availableStock = getAvailableStock(
+      product,
+      selectedSize
+    );
+
+    if (availableStock <= 0) {
+      alert("Selected size out of stock hai");
+      return;
+    }
 
     setCartItems((previousItems) => {
       const existingItem = previousItems.find(
@@ -84,6 +107,11 @@ export function CartProvider({ children }) {
       );
 
       if (existingItem) {
+        if (Number(existingItem.qty || 0) >= availableStock) {
+          alert("Selected size ka maximum stock reached hai");
+          return previousItems;
+        }
+
         return previousItems.map((item) =>
           item.cartItemId === cartItemId
             ? { ...item, qty: Number(item.qty || 1) + 1 }
@@ -102,20 +130,35 @@ export function CartProvider({ children }) {
         },
       ];
     });
-
-    // setIsCartOpen(true);
   };
 
+  // Increase quantity with size-wise stock validation
   const increaseQty = (cartItemId) => {
     setCartItems((previousItems) =>
-      previousItems.map((item) =>
-        item.cartItemId === cartItemId
-          ? { ...item, qty: Number(item.qty || 1) + 1 }
-          : item
-      )
+      previousItems.map((item) => {
+        if (item.cartItemId !== cartItemId) {
+          return item;
+        }
+
+        const availableStock = getAvailableStock(
+          item,
+          item.selectedSize || "Free Size"
+        );
+
+        if (Number(item.qty || 0) >= availableStock) {
+          alert("Selected size ka maximum stock reached hai");
+          return item;
+        }
+
+        return {
+          ...item,
+          qty: Number(item.qty || 1) + 1,
+        };
+      })
     );
   };
 
+  // Decrease quantity
   const decreaseQty = (cartItemId) => {
     setCartItems((previousItems) =>
       previousItems
@@ -128,6 +171,7 @@ export function CartProvider({ children }) {
     );
   };
 
+  // Remove product
   const removeFromCart = (cartItemId) => {
     setCartItems((previousItems) =>
       previousItems.filter(
@@ -136,6 +180,7 @@ export function CartProvider({ children }) {
     );
   };
 
+  // Clear cart
   const clearCart = () => {
     setCartItems([]);
     setAppliedCoupon(null);

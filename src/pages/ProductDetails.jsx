@@ -475,12 +475,6 @@ if (getSizeStock(selectedSize) <= 0) {
   return Number(stock?.[size] || 0);
 };
 
-console.log("PARIKTA STOCK DEBUG:", {
-  totalStock: product.stock,
-  sizes: product.sizes,
-  sizeStock: product.sizeStock,
-});
-
 const availableSizes = (
   Array.isArray(product.sizes) ? product.sizes : []
 ).filter((size) => getSizeStock(size) > 0);

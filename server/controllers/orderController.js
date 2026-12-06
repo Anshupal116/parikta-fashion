@@ -479,20 +479,6 @@ exports.createOrder = async (req, res) => {
       read: false,
     });
 
-    // COUPON USAGE
-    // Existing behaviour retained.
-
-    if (coupon) {
-      coupon.usedCount = Number(coupon.usedCount || 0) + 1;
-
-      coupon.usedBy.push({
-        customerId: req.customer._id,
-        orderId: order._id,
-        usedAt: new Date(),
-      });
-
-      await coupon.save();
-    }
 
     console.log(
       `Razorpay order created: ${order.orderId} | ₹${order.amount}`
@@ -729,8 +715,37 @@ exports.verifyRazorpayPayment = async (req, res) => {
       order.paidAt = new Date();
       order.status = "Confirmed";
 
-      order.paymentFailureReason = "";
-      order.stockDeducted = true;
+order.paymentFailureReason = "";
+order.stockDeducted = true;
+
+// COUPON USAGE ONLY AFTER SUCCESSFUL PAYMENT
+
+if (order.couponId) {
+  const coupon = await Coupon.findById(order.couponId).session(session);
+
+  if (coupon) {
+    if (!Array.isArray(coupon.usedBy)) {
+      coupon.usedBy = [];
+    }
+
+    const alreadyUsed = coupon.usedBy.some(
+      (entry) =>
+        String(entry.customerId) === String(order.customerId)
+    );
+
+    if (!alreadyUsed) {
+      coupon.usedCount = Number(coupon.usedCount || 0) + 1;
+
+      coupon.usedBy.push({
+        customerId: order.customerId,
+        orderId: order._id,
+        usedAt: new Date(),
+      });
+
+      await coupon.save({ session });
+    }
+  }
+}
 
       await order.save({ session });
 
